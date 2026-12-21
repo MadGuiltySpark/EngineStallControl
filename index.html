@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engine Stall Control: stall curve</title>
+<meta name="description" content="Interactive stall curve of Engine Stall Control, a Project Zomboid Build 42 mod: see how often a worn engine stalls with your settings.">
+<script>
+try { if (localStorage.getItem('esc-theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
+</script>
+<style>
+:root{color-scheme:light;--page:#f4f5f7;--card:#ffffff;--ink:#191919;--ink2:#3c4043;--muted:#5f6368;--line:#e3e5e9;--grid:#e3e5e9;--axis:#9aa0a6;--field:#ffffff;--field-line:#c9ccd2;--s1:#257de0;--s2:#f47230;--van:#8a8f98;--ceil:#5f6368;--tip-bg:#191919;--tip-ink:#ffffff;--tip-muted:#c9ccd2;--on-bg:#191919;--on-ink:#ffffff;--thead:#fafbfc;--link:#1a6dcc}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#c8c8c8;--muted:#9c9c9c;--line:rgba(255,255,255,0.10);--grid:#303030;--axis:#474747;--field:#111111;--field-line:#474747;--s1:#338ced;--s2:#e76624;--van:#8a8f98;--ceil:#9c9c9c;--tip-bg:#2b2b2b;--tip-ink:#efefef;--tip-muted:#b0b0b0;--on-bg:#efefef;--on-ink:#191919;--thead:#202020;--link:#6aaef5}
+html,body{margin:0;background:var(--page)}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+a{color:var(--link)}
+.page{box-sizing:border-box;max-width:1200px;margin:0 auto;padding:40px 24px 48px;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.intro{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 520px}
+.eyebrow{margin:0;font-size:13px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font-size:40px;line-height:1.1;font-weight:650}
+.lead{margin:0;font-size:16px;line-height:1.5;color:var(--ink2);max-width:780px}
+.cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.right{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.card{box-sizing:border-box;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column}
+.settings{flex:1 1 340px;gap:16px}
+h2{margin:0;font-size:20px;font-weight:650;color:var(--ink)}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld label{font-size:13px;font-weight:600;color:var(--ink);line-height:1.3}
+.fld input,.fld select{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--field-line);border-radius:8px;background:var(--field);color:var(--ink);min-height:42px;box-sizing:border-box;width:100%}
+.fld input:focus,.fld select:focus,.seg:focus-visible,.btn:focus-visible,.plot:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.hint{font-size:12px;line-height:1.4;color:var(--muted)}
+.hint.up{margin-top:-8px}
+.group{display:flex}
+.seg{font:inherit;font-size:14px;font-weight:600;padding:8px 14px;min-height:44px;border:1px solid var(--field-line);background:var(--field);color:var(--ink);cursor:pointer}
+.seg[aria-pressed="true"]{background:var(--on-bg);color:var(--on-ink);border-color:var(--on-bg)}
+.seg.l{border-radius:8px 0 0 8px}
+.seg.r{border-radius:0 8px 8px 0;margin-left:-1px}
+.btn{font:inherit;font-size:14px;font-weight:600;min-height:44px;border:1px solid var(--field-line);border-radius:8px;background:var(--field);color:var(--ink);cursor:pointer}
+.chart-card{gap:14px}
+.bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:6px}
+.plot{position:relative;width:100%;aspect-ratio:760 / 380;touch-action:pan-y;border-radius:6px}
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tick{position:absolute;font-size:12px;color:var(--muted);pointer-events:none;white-space:nowrap}
+.tick.y{transform:translateY(-50%);text-align:right}
+.tick.x{top:93.5%;transform:translateX(-50%)}
+.tick.ceil{top:5%;padding-left:6px;font-weight:600;color:var(--ink2)}
+.k-grid{stroke:var(--grid)}
+.k-axis{stroke:var(--axis)}
+.k-ceil{stroke:var(--ceil)}
+.k-van{stroke:var(--van)}
+.k-s1{stroke:var(--s1)}
+.k-s2{stroke:var(--s2)}
+.k-dot{fill:var(--s1);stroke:var(--card)}
+.k-cross{stroke:var(--ink)}
+.tip{position:absolute;top:6%;background:var(--tip-bg);color:var(--tip-ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;pointer-events:none;width:max-content;max-width:300px}
+.tip .t1{font-weight:600}
+.tip .t5{color:var(--tip-muted)}
+.caption{margin:0;font-size:13px;line-height:1.5;color:var(--ink2)}
+.note{margin:0;font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;min-width:720px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums;color:var(--ink)}
+thead th{font-size:12px;font-weight:600;color:var(--muted);background:var(--thead)}
+tbody th{font-weight:600}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:none}
+.read{gap:10px}
+.read ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5;color:var(--ink2)}
+footer{font-size:13px;line-height:1.5;color:var(--muted);text-align:center}
+[hidden]{display:none !important}
+@media (max-width:600px){.tick.minor{display:none}.page{padding:28px 16px 40px}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+<div class="intro">
+<p class="eyebrow">Engine Stall Control · Project Zomboid Build 42</p>
+<h1>Stall curve</h1>
+<p class="lead">How often a worn engine stalls with the mod, and how it compares with the base game. Change the options as on the mod's sandbox page, and hover the chart (or focus it and use the arrow keys) to read the values.</p>
+</div>
+<div class="group" role="group" aria-label="Theme">
+<button type="button" class="seg l" id="theme-dark" aria-pressed="true">Dark</button>
+<button type="button" class="seg r" id="theme-light" aria-pressed="false">Light</button>
+</div>
+</header>
+
+<div class="cols">
+
+<section class="card settings" aria-label="Settings">
+<h2>Mod options</h2>
+
+<div class="fld">
+<label for="f-ceiling">Engines never stall at or above (%)</label>
+<input id="f-ceiling" type="number" inputmode="numeric" min="0" max="100" step="1" value="60">
+<span class="hint">50 = the base game's limit. 0 = engines never stall.</span>
+</div>
+
+<div class="pair">
+<div class="fld">
+<label for="f-p1">Badly worn point (%)</label>
+<input id="f-p1" type="number" inputmode="numeric" min="0" max="100" step="1" value="40">
+</div>
+<div class="fld">
+<label for="f-m1">Game minutes between stalls</label>
+<input id="f-m1" type="number" inputmode="numeric" min="1" max="43200" step="1" value="90">
+</div>
+</div>
+<span class="hint up" id="h-m1"></span>
+
+<div class="pair">
+<div class="fld">
+<label for="f-p2">Failing point (%)</label>
+<input id="f-p2" type="number" inputmode="numeric" min="0" max="100" step="1" value="20">
+</div>
+<div class="fld">
+<label for="f-m2">Game minutes between stalls</label>
+<input id="f-m2" type="number" inputmode="numeric" min="1" max="43200" step="1" value="30">
+</div>
+</div>
+<span class="hint up" id="h-m2"></span>
+
+<div class="fld">
+<label for="f-m0">Near 0%: game minutes between stalls</label>
+<input id="f-m0" type="number" inputmode="numeric" min="1" max="43200" step="1" value="5">
+<span class="hint" id="h-m0"></span>
+</div>
+
+<span class="hint" id="h-gain"></span>
+
+<div class="pair">
+<div class="fld">
+<label for="f-idleKmh">Idling below (km/h)</label>
+<input id="f-idleKmh" type="number" inputmode="numeric" min="0" max="50" step="1" value="5">
+</div>
+<div class="fld">
+<label for="f-idleMult">Idle multiplier (x)</label>
+<input id="f-idleMult" type="number" inputmode="decimal" min="1" max="10" step="0.5" value="3">
+</div>
+</div>
+<span class="hint up">The speed does not change the chart; the multiplier draws the orange curve. 1 = no idle effect.</span>
+
+<h2 style="margin-top:8px">For the calculation</h2>
+
+<div class="fld">
+<label for="f-dayLen">Length of a game day (real time)</label>
+<select id="f-dayLen">
+<option value="15">15 min</option>
+<option value="30">30 min</option>
+<option value="60">1 h</option>
+<option value="90" selected>1 h 30 min (game default)</option>
+<option value="120">2 h</option>
+<option value="180">3 h</option>
+<option value="240">4 h</option>
+<option value="360">6 h</option>
+<option value="720">12 h</option>
+<option value="1440">24 h (real time)</option>
+</select>
+</div>
+
+<div class="pair">
+<div class="fld">
+<label for="f-trip">Typical trip (game minutes)</label>
+<input id="f-trip" type="number" inputmode="numeric" min="1" max="10000" step="1" value="30">
+</div>
+<div class="fld">
+<label for="f-fps">Your frame rate (base game)</label>
+<input id="f-fps" type="number" inputmode="numeric" min="1" max="240" step="1" value="60">
+</div>
+</div>
+<span class="hint up" id="h-trip"></span>
+
+<button type="button" class="btn" id="reset">Reset to the mod's defaults</button>
+</section>
+
+<div class="right">
+
+<section class="card chart-card" aria-label="Chart">
+<div class="bar">
+<div class="group" role="group" aria-label="What the chart shows">
+<button type="button" class="seg l" id="mode-risk" aria-pressed="true">Risk per trip</button>
+<button type="button" class="seg r" id="mode-time" aria-pressed="false">Time between stalls</button>
+</div>
+<div class="legend">
+<span><svg width="22" height="10" aria-hidden="true"><line class="k-s1" x1="0" y1="5" x2="22" y2="5" stroke-width="2.5"></line></svg>Mod, driving</span>
+<span id="legend-idle"><svg width="22" height="10" aria-hidden="true"><line class="k-s2" x1="0" y1="5" x2="22" y2="5" stroke-width="2"></line></svg>Mod, idling</span>
+<span><svg width="22" height="10" aria-hidden="true"><line class="k-van" x1="0" y1="5" x2="22" y2="5" stroke-width="2" stroke-dasharray="5 4"></line></svg>Base game</span>
+</div>
+</div>
+
+<div class="plot" id="plot" tabindex="0" aria-describedby="caption">
+<svg viewBox="0 0 760 380" role="img" id="svg" aria-label="Stall curve">
+<path class="k-grid" id="grid" fill="none" stroke-width="1"></path>
+<path class="k-axis" id="axis" fill="none" stroke-width="1"></path>
+<line class="k-ceil" id="ceil" y1="14" y2="346" stroke-width="1.5" stroke-dasharray="4 4"></line>
+<path class="k-van" id="van" fill="none" stroke-width="2" stroke-dasharray="6 5"></path>
+<path class="k-s2" id="idle" fill="none" stroke-width="2"></path>
+<path class="k-s1" id="drive" fill="none" stroke-width="2.5"></path>
+<circle class="k-dot" id="mk1" r="5" stroke-width="2"></circle>
+<circle class="k-dot" id="mk2" r="5" stroke-width="2"></circle>
+<line class="k-cross" id="cross" y1="14" y2="346" stroke-width="1"></line>
+<circle class="k-dot" id="hdot" r="5" stroke-width="2"></circle>
+</svg>
+<div id="ticks"></div>
+<div class="tip" id="tip" hidden>
+<div class="t1" id="tip1"></div>
+<div id="tip2"></div>
+<div id="tip3"></div>
+<div id="tip4"></div>
+<div class="t5" id="tip5"></div>
+</div>
+</div>
+<p class="caption" id="caption"></p>
+</section>
+
+<section class="card" aria-label="Table of values" style="gap:12px">
+<h2>Values by engine condition</h2>
+<p class="note" id="table-note"></p>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col" style="width:13%">Engine condition</th>
+<th scope="col" style="width:19%">One stall every (game time)</th>
+<th scope="col" style="width:17%">Driving (real time)</th>
+<th scope="col" style="width:17%">Idling (real time)</th>
+<th scope="col" style="width:17%">Risk per trip</th>
+<th scope="col" style="width:17%">Base game (real time)</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</section>
+
+</div>
+</div>
+
+<section class="card read" aria-label="How to read it">
+<h2>How to read it</h2>
+<ul>
+<li>Risk per trip is the chance of stalling at least once during the typical trip, engine running.</li>
+<li>Stalls are random: the times are averages. A worn engine may run twice as long as expected, or stall a minute after you start it.</li>
+<li>At the ceiling and above: no stalls. At exactly 0% the engine is dead (the base game's rule, the mod leaves it alone); the near-0% value only shapes the end of the curve.</li>
+<li>From the ceiling down to the badly worn point, the risk fades in from zero: just below the ceiling, stalls are very rare.</li>
+<li>Between the failing and badly worn points, each percent repaired multiplies the time between stalls by the same factor (a straight line on the time chart).</li>
+<li>Below the failing point, the time between stalls changes in a straight line down to the near-0% value, as in the base game, where it is proportional to engine condition.</li>
+<li>When idling (below the chosen speed), stalls come as many times more often as the multiplier says.</li>
+<li>All mod values are in game time: speeding up the game speeds up the stalls with it, the pause stops them, and your frame rate changes nothing.</li>
+<li>Base game: below 50%, a 1 in (condition × 24) chance to stall on every frame with the 60 FPS cap, so the pace follows your real frame rate.</li>
+</ul>
+</section>
+
+<footer>
+Engine Stall Control by Reaver, a mod for Project Zomboid Build 42 ·
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860104222">Steam Workshop page</a> ·
+requires <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853">ZombieBuddy</a>.<br>
+The chart uses the same math as the mod.
+</footer>
+
+</div>
+
+<script id="esc-math">
+/* The stall math, same as Curve.java and StallRule.java in the mod. No page code in here, so it can be tested alone. */
+var EscMath = (function () {
+  'use strict';
+
+  var DEFAULTS = { ceiling: 60, p1: 40, m1: 90, p2: 20, m2: 30, m0: 5, idleKmh: 5, idleMult: 3, dayLen: 90, trip: 30, fps: 60 };
+  var LIMITS = { ceiling: [0, 100], p1: [0, 100], m1: [1, 43200], p2: [0, 100], m2: [1, 43200], m0: [1, 43200], idleKmh: [0, 50], idleMult: [1, 10], dayLen: [1, 1440], trip: [1, 10000], fps: [1, 240] };
+  var WHOLE = { ceiling: true, p1: true, m1: true, p2: true, m2: true, m0: true, idleKmh: true };
+
+  /* Turns raw input values into numbers within the sandbox limits (whole numbers where the sandbox wants them). */
+  function clean(raw) {
+    var s = {};
+    Object.keys(DEFAULTS).forEach(function (k) {
+      var n = parseFloat(raw ? raw[k] : undefined);
+      if (!isFinite(n)) n = DEFAULTS[k];
+      if (WHOLE[k]) n = Math.round(n);
+      s[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], n));
+    });
+    return s;
+  }
+
+  /* Returns rate(condition): average stalls per game minute while driving; 0 = never. */
+  function curve(s) {
+    var anchors = [];
+    [[s.p1, s.m1], [s.p2, s.m2]].forEach(function (a) {
+      if (a[0] > 0 && a[0] < s.ceiling) anchors.push({ x: a[0], r: 1 / a[1] });
+    });
+    anchors.sort(function (a, b) { return b.x - a.x; });
+    var pts = [{ x: s.ceiling, r: 0 }].concat(anchors, [{ x: 0, r: 1 / s.m0 }]);
+    return function rate(c) {
+      if (c >= pts[0].x) return 0;
+      for (var i = 0; i < pts.length - 1; i++) {
+        var hi = pts[i], lo = pts[i + 1];
+        if (hi.x > lo.x && c <= hi.x && c >= lo.x) {
+          var f = (c - lo.x) / (hi.x - lo.x);
+          if (i === 0) return lo.r + (hi.r - lo.r) * f;
+          if (lo.x === 0) return 1 / (1 / lo.r + (1 / hi.r - 1 / lo.r) * f);
+          return lo.r * Math.pow(hi.r / lo.r, f);
+        }
+      }
+      return 0;
+    };
+  }
+
+  /* Game minutes to real seconds: a game day of dayLen real minutes holds 1440 game minutes. */
+  function realSeconds(gameMinutes, dayLen) {
+    return gameMinutes * dayLen / 24;
+  }
+
+  /* Base game: below 50%, a 1 in (condition x 24) chance per frame with the 60 FPS cap. Stalls per game minute. */
+  function vanillaRate(c, s) {
+    if (!(c > 0 && c < 50)) return 0;
+    var realSecondsBetween = 24 * c / s.fps;
+    return 1 / (realSecondsBetween * 24 / s.dayLen);
+  }
+
+  /* Chance of at least one stall in this many game minutes. */
+  function risk(rate, minutes) {
+    return 1 - Math.exp(-rate * minutes);
+  }
+
+  function oneDecimal(n) {
+    return String(Math.round(n * 10) / 10);
+  }
+
+  function formatGame(min) {
+    if (!isFinite(min)) return 'never';
+    if (min < 59.95) return oneDecimal(min) + ' min';
+    var t = Math.round(min);
+    var h = Math.floor(t / 60), m = t % 60;
+    if (h >= 10) return Math.round(min / 60) + ' h';
+    return m ? h + ' h ' + m + ' min' : h + ' h';
+  }
+
+  function formatReal(sec) {
+    if (!isFinite(sec)) return 'never';
+    if (sec < 10) return oneDecimal(sec) + ' s';
+    var t = Math.round(sec);
+    if (t < 60) return t + ' s';
+    if (t < 3600) {
+      var m = Math.floor(t / 60), r = t % 60;
+      if (m >= 10) return Math.round(sec / 60) + ' min';
+      return r ? m + ' min ' + r + ' s' : m + ' min';
+    }
+    var h = Math.floor(t / 3600), mm = Math.round((t % 3600) / 60);
+    if (h >= 10) return Math.round(sec / 3600) + ' h';
+    return mm > 0 && mm < 60 ? h + ' h ' + mm + ' min' : h + ' h';
+  }
+
+  function formatPercent(p) {
+    var v = p * 100;
+    if (v <= 0) return '0%';
+    if (v < 1) return '< 1%';
+    if (v > 99 && v < 100) return '> 99%';
+    return Math.round(v) + '%';
+  }
+
+  return {
+    DEFAULTS: DEFAULTS, clean: clean, curve: curve, realSeconds: realSeconds, vanillaRate: vanillaRate,
+    risk: risk, formatGame: formatGame, formatReal: formatReal, formatPercent: formatPercent
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = EscMath;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var M = EscMath;
+  var W = 760, H = 380, ML = 56, MR = 16, MT = 14, MB = 34;
+  var PW = W - ML - MR, PH = H - MT - MB, BOTTOM = MT + PH;
+  var LOGMAX = Math.log10(360000);
+  var FIELDS = Object.keys(M.DEFAULTS);
+  var state = { mode: 'risk', hover: null };
+
+  function $(id) { return document.getElementById(id); }
+  function text(id, value) { $(id).textContent = value; }
+  function attrs(el, map) { Object.keys(map).forEach(function (k) { el.setAttribute(k, map[k]); }); }
+  function shown(el, on) { el.setAttribute('visibility', on ? 'visible' : 'hidden'); }
+
+  function read() {
+    var raw = {};
+    FIELDS.forEach(function (k) { raw[k] = $('f-' + k).value; });
+    return M.clean(raw);
+  }
+
+  function tick(cls, value, style) {
+    var d = document.createElement('div');
+    d.className = 'tick ' + cls;
+    d.textContent = value;
+    Object.keys(style).forEach(function (k) { d.style[k] = style[k]; });
+    return d;
+  }
+
+  function cell(tag, value) {
+    var c = document.createElement(tag);
+    c.textContent = value;
+    if (tag === 'th') c.setAttribute('scope', 'row');
+    return c;
+  }
+
+  function render() {
+    var s = read();
+    var rate = M.curve(s);
+    var van = function (c) { return M.vanillaRate(c, s); };
+    var idle = function (c) { return rate(c) * s.idleMult; };
+    var real = function (min) { return M.realSeconds(min, s.dayLen); };
+    var isRisk = state.mode === 'risk';
+
+    var x = function (c) { return ML + c / 100 * PW; };
+    var yRisk = function (p) { return MT + (1 - p) * PH; };
+    var yTime = function (sec) { return MT + (1 - Math.log10(Math.min(360000, Math.max(1, sec))) / LOGMAX) * PH; };
+    var valueAt = function (r) { return isRisk ? yRisk(M.risk(r, s.trip)) : (r > 0 ? yTime(real(1 / r)) : null); };
+    var path = function (rf) {
+      var d = '', pen = false;
+      for (var i = 1; i <= 200; i++) {
+        var c = i / 2, y = valueAt(rf(c));
+        if (y === null) { pen = false; continue; }
+        d += (pen ? ' L ' : ' M ') + x(c).toFixed(1) + ' ' + y.toFixed(1);
+        pen = true;
+      }
+      return d.trim();
+    };
+
+    var yt = isRisk
+      ? [0, 0.25, 0.5, 0.75, 1].map(function (p) { return { y: yRisk(p), label: Math.round(p * 100) + '%' }; })
+      : [[1, '1 s'], [10, '10 s'], [60, '1 min'], [600, '10 min'], [3600, '1 h'], [36000, '10 h'], [360000, '100 h']]
+          .map(function (a) { return { y: yTime(a[0]), label: a[1] }; });
+
+    $('grid').setAttribute('d', yt.map(function (t) { return 'M ' + ML + ' ' + t.y.toFixed(1) + ' H ' + (W - MR); }).join(' '));
+    $('axis').setAttribute('d', 'M ' + ML + ' ' + MT + ' V ' + BOTTOM + ' H ' + (W - MR));
+    $('drive').setAttribute('d', path(rate));
+    $('idle').setAttribute('d', s.idleMult > 1 ? path(idle) : '');
+    $('van').setAttribute('d', path(van));
+    $('legend-idle').hidden = !(s.idleMult > 1);
+
+    var ceilShow = s.ceiling > 0 && s.ceiling < 100;
+    attrs($('ceil'), { x1: x(s.ceiling).toFixed(1), x2: x(s.ceiling).toFixed(1) });
+    shown($('ceil'), ceilShow);
+
+    [['mk1', s.p1, s.m1], ['mk2', s.p2, s.m2]].forEach(function (m) {
+      var ok = m[1] > 0 && m[1] < s.ceiling;
+      var y = ok ? valueAt(1 / m[2]) : null;
+      attrs($(m[0]), { cx: ok ? x(m[1]).toFixed(1) : '0', cy: y === null ? '0' : y.toFixed(1) });
+      shown($(m[0]), ok && y !== null);
+    });
+
+    var ticks = [];
+    yt.forEach(function (t) {
+      ticks.push(tick('y', t.label, { right: ((W - ML + 8) / W * 100).toFixed(2) + '%', top: (t.y / H * 100).toFixed(2) + '%' }));
+    });
+    [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].forEach(function (c) {
+      ticks.push(tick(c % 20 ? 'x minor' : 'x', c + '%', { left: (x(c) / W * 100).toFixed(2) + '%' }));
+    });
+    if (ceilShow) ticks.push(tick('ceil', 'ceiling ' + s.ceiling + '%', { left: (x(s.ceiling) / W * 100).toFixed(2) + '%' }));
+    $('ticks').replaceChildren.apply($('ticks'), ticks);
+
+    var hv = state.hover;
+    var tip = $('tip');
+    if (hv) {
+      var r = rate(hv), vr = van(hv), hx = x(hv), hy = valueAt(r);
+      attrs($('cross'), { x1: hx.toFixed(1), x2: hx.toFixed(1) });
+      shown($('cross'), true);
+      if (hy !== null) attrs($('hdot'), { cx: hx.toFixed(1), cy: hy.toFixed(1) });
+      shown($('hdot'), hy !== null);
+      text('tip1', 'Engine at ' + hv + '%');
+      text('tip2', r > 0 ? 'One stall every ' + M.formatGame(1 / r) + ' of game time' : 'No stalls (at or above the ceiling)');
+      text('tip3', r > 0 ? 'Driving: every ' + M.formatReal(real(1 / r)) + ' real, ' + M.formatPercent(M.risk(r, s.trip)) + ' risk per trip' : '');
+      text('tip4', r > 0 && s.idleMult > 1 ? 'Idling: every ' + M.formatReal(real(1 / (r * s.idleMult))) + ' real, ' + M.formatPercent(M.risk(r * s.idleMult, s.trip)) + ' risk' : '');
+      text('tip5', 'Base game: ' + (vr > 0 ? 'every ' + M.formatReal(real(1 / vr)) + ' real' : 'never'));
+      tip.style.left = (hx / W * 100).toFixed(2) + '%';
+      tip.style.transform = hx > W * 0.55 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)';
+      tip.hidden = false;
+    } else {
+      shown($('cross'), false);
+      shown($('hdot'), false);
+      tip.hidden = true;
+    }
+
+    var tripText = M.formatGame(s.trip) + ' of game time (' + M.formatReal(real(s.trip)) + ' real)';
+    var dayText = M.formatReal(s.dayLen * 60);
+    var caption = isRisk
+      ? 'Chance of stalling at least once during a trip of ' + tripText + ', engine running.'
+      : 'Average real time between two stalls, on a log scale (' + dayText + ' game days).';
+    text('caption', caption);
+    $('svg').setAttribute('aria-label', 'Stall curve. ' + caption + ' The table below gives the values.');
+
+    var rows = [];
+    var head = document.createElement('tr');
+    head.append(cell('th', '≥ ' + s.ceiling + '%'), cell('td', 'never'), cell('td', 'never'), cell('td', 'never'), cell('td', '0%'), cell('td', s.ceiling >= 50 ? 'never' : '—'));
+    rows.push(head);
+    [95, 90, 80, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5, 1].filter(function (c) { return c < s.ceiling; }).forEach(function (c) {
+      var r = rate(c), vr = van(c), tr = document.createElement('tr');
+      tr.append(
+        cell('th', c + '%'),
+        cell('td', M.formatGame(1 / r)),
+        cell('td', M.formatReal(real(1 / r))),
+        cell('td', M.formatReal(real(1 / (r * s.idleMult)))),
+        cell('td', M.formatPercent(M.risk(r, s.trip))),
+        cell('td', vr > 0 ? M.formatReal(real(1 / vr)) : 'never')
+      );
+      rows.push(tr);
+    });
+    $('rows').replaceChildren.apply($('rows'), rows);
+    text('table-note', 'Risk for a trip of ' + tripText + '. Real times for ' + dayText + ' game days.');
+
+    text('h-m1', 'At the badly worn point: ' + M.formatGame(s.m1) + ' of game time, i.e. ' + M.formatReal(real(s.m1)) + ' real.');
+    text('h-m2', 'At the failing point: ' + M.formatGame(s.m2) + ' of game time, i.e. ' + M.formatReal(real(s.m2)) + ' real.');
+    text('h-m0', M.formatGame(s.m0) + ' of game time, i.e. ' + M.formatReal(real(s.m0)) + ' real.');
+    var top = s.p1 >= s.p2 ? [s.p1, s.m1] : [s.p2, s.m2];
+    var low = s.p1 >= s.p2 ? [s.p2, s.m2] : [s.p1, s.m1];
+    text('h-gain', top[0] > low[0] && low[0] > 0 && top[0] < s.ceiling
+      ? 'Between the two points, each 5% repaired multiplies the time between stalls by ' + (Math.round(Math.pow(top[1] / low[1], 5 / (top[0] - low[0])) * 100) / 100) + '.'
+      : 'Between the two points, each percent repaired multiplies the time between stalls by the same factor.');
+    text('h-trip', 'Typical trip: ' + tripText + '. The base game curve assumes the 60 FPS cap.');
+  }
+
+  function setHover(c) {
+    if (c !== state.hover) { state.hover = c; render(); }
+  }
+
+  function hoverFromPointer(e) {
+    var box = $('plot').getBoundingClientRect();
+    if (!box.width) return;
+    var xs = (e.clientX - box.left) / box.width * W;
+    setHover(Math.max(1, Math.min(100, Math.round((xs - ML) / PW * 100))));
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    $('mode-risk').setAttribute('aria-pressed', mode === 'risk' ? 'true' : 'false');
+    $('mode-time').setAttribute('aria-pressed', mode === 'time' ? 'true' : 'false');
+    render();
+  }
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    $('theme-dark').setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+    $('theme-light').setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+    try { localStorage.setItem('esc-theme', theme); } catch (e) {}
+  }
+
+  FIELDS.forEach(function (k) {
+    var el = $('f-' + k);
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+  });
+  $('reset').addEventListener('click', function () {
+    FIELDS.forEach(function (k) { $('f-' + k).value = String(M.DEFAULTS[k]); });
+    render();
+  });
+  $('mode-risk').addEventListener('click', function () { setMode('risk'); });
+  $('mode-time').addEventListener('click', function () { setMode('time'); });
+  $('theme-dark').addEventListener('click', function () { setTheme('dark'); });
+  $('theme-light').addEventListener('click', function () { setTheme('light'); });
+
+  var plot = $('plot');
+  plot.addEventListener('pointermove', hoverFromPointer);
+  plot.addEventListener('pointerdown', hoverFromPointer);
+  plot.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') setHover(null); });
+  plot.addEventListener('keydown', function (e) {
+    var step = e.shiftKey ? 10 : 1, c = state.hover || read().p1 || 40;
+    if (e.key === 'ArrowLeft') c -= step;
+    else if (e.key === 'ArrowRight') c += step;
+    else if (e.key === 'Home') c = 1;
+    else if (e.key === 'End') c = 100;
+    else if (e.key === 'Escape') { setHover(null); return; }
+    else return;
+    e.preventDefault();
+    setHover(Math.max(1, Math.min(100, c)));
+  });
+  plot.addEventListener('blur', function () { setHover(null); });
+
+  setTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+  render();
+})();
+</script>
+</body>
+</html>
